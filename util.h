@@ -1,6 +1,8 @@
 #ifndef HDDSUPERCLONE_UTIL_H
 #define HDDSUPERCLONE_UTIL_H
 
+#include <stddef.h>
+
 // do not add more log levels without modifying util.c
 #define UTIL_LOG_LEVEL_INFO 0
 #define UTIL_LOG_LEVEL_WARN 1
@@ -48,5 +50,7 @@ extern void util_set_log_level(int log_level);
   #define ERROR(...) util_log_impl(UTIL_LOG_LEVEL_ERROR, __FILE__, __func__, __LINE__, "" __VA_ARGS__)
 #endif
 
+// Append src to dst (of total capacity dst_size), truncating safely.
+extern void util_append_bounded(char *dst, size_t dst_size, const char *src);
 
 #endif //HDDSUPERCLONE_UTIL_H
