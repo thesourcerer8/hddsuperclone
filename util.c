@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdarg.h>
+#include <string.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -110,4 +111,16 @@ static void util_write_message(int log_level, const char* message) {
     }
     fflush(stderr);
     //TODO: could log to a file too
+}
+
+void util_append_bounded(char *dst, size_t dst_size, const char *src) {
+    if (dst == NULL || src == NULL || dst_size == 0) {
+        return;
+    }
+    const char *end = memchr(dst, '\0', dst_size);
+    size_t used = end ? (size_t)(end - dst) : dst_size;
+    if (used + 1 >= dst_size) {
+        return;
+    }
+    snprintf(dst + used, dst_size - used, "%s", src);
 }

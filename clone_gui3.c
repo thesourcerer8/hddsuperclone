@@ -1327,7 +1327,7 @@ static void file_import_sel_ccc( char *import_file )
         {
           //fprintf (stdout, "num=%d, line=%s", new_count, line);
           // remove the last new line from the end
-          if (found_count >= 0)
+          if (found_count >= 0 && found_count < LANGCOUNT)
           {
             int l = strlen(newlang_ccc[found_count]);
             if (l > 0 && newlang_ccc[found_count][l-1] == '\n')
@@ -1335,9 +1335,16 @@ static void file_import_sel_ccc( char *import_file )
               newlang_ccc[found_count][l-1] = '\0';
             }
           }
-          found_count = new_count;
-          strcpy (newlang_ccc[found_count], "");
-          count++;
+          if (new_count >= 0 && new_count < LANGCOUNT)
+          {
+            found_count = new_count;
+            strcpy (newlang_ccc[found_count], "");
+            count++;
+          }
+          else
+          {
+            found_count = -1;
+          }
         }
         else if (found_count >= 0 && found_count < LANGCOUNT)
         {
@@ -3433,14 +3440,14 @@ void start_analyzing_ccc (void)
   bad_percent = 100.0f * total_bad_reads / total_read_attempts;
   slow_percent = 100.0f * total_slow_reads / total_read_attempts;
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s = %f%%\n", curlang_ccc[LANGGOOD], good_percent);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s = %f%%\n", curlang_ccc[LANGBAD], bad_percent);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s = %f%%\n", curlang_ccc[LANGSLOW], slow_percent);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "#\n");
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
 
   float slow_issue_percent;
@@ -3472,7 +3479,7 @@ void start_analyzing_ccc (void)
   }
   slow_issue_percent = slow_issue_percent + slow_variance_percent;
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s = %f%%\n", curlang_ccc[LANGSLOWRESPONDINGISSUE], slow_issue_percent);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
 
   int consecutive_no_read_sections = 0;
@@ -3503,7 +3510,7 @@ void start_analyzing_ccc (void)
     partial_access_percent = partial_access_percent * 2.0f;
   }
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s = %f%%\n", curlang_ccc[LANGPARTIALACCESSISSUE], partial_access_percent);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
 
   int bad_sections = 0;
@@ -3520,16 +3527,16 @@ void start_analyzing_ccc (void)
   }
   float bad_head_percent = 100.0f * bad_sections / sections;
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s = %f%%\n", curlang_ccc[LANGBADORWEAKHEAD], bad_head_percent);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "#\n");
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
 
   if (1)
   {
     snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# (%d) %s", analyze_slow_total_reads_ccc, curlang_ccc[LANGVARIANCEREADTIMES]);
-    strcat (analyze_text_ccc, tempmessage_ccc);
+    util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
     int slowsections = MAXANALYZESLOW / 4;
     if (extended)
     {
@@ -3540,26 +3547,26 @@ void start_analyzing_ccc (void)
       if ((i % 8) == 0)
       {
         snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "\n#     ");
-        strcat (analyze_text_ccc, tempmessage_ccc);
+        util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
       }
       snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "%lld/%lld  ", analyze_slow_low_ccc[i]/1000, analyze_slow_high_ccc[i]/1000);
-      strcat (analyze_text_ccc, tempmessage_ccc);
+      util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
     }
-    strcat (analyze_text_ccc, "\n");
+    util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), "\n");
   }
 
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "#\n");
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
 
   snprintf(tempmessage_ccc, sizeof(tempmessage_ccc), "# %s   %s %d    %s %d    %s %d (%d)    %s %d    %s %lld    %s %lld    %s %lld", curlang_ccc[LANGZONES], curlang_ccc[LANGTOTAL], total_read_attempts, curlang_ccc[LANGGOOD], total_good_reads, curlang_ccc[LANGBAD], total_bad_reads, total_timeouts, curlang_ccc[LANGSLOW], total_slow_reads, curlang_ccc[LANGLOW], total_low_time/1000, curlang_ccc[LANGHIGH], total_high_time/1000, curlang_ccc[LANGAVERAGE], total_average_read_time/1000);
-  strcat (analyze_text_ccc, tempmessage_ccc);
+  util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
 
 
   for (i = 0; i < sections; i++)
   {
     snprintf(tempmessage_ccc, sizeof(tempmessage_ccc),"\n# %s %d    %s %d    %s %d    %s %d (%d)    %s %d    %s %lld    %s %lld    %s %lld", curlang_ccc[LANGZONE], i, curlang_ccc[LANGTOTAL], analyze_read_attempts_ccc[i], curlang_ccc[LANGGOOD], analyze_good_reads_ccc[i], curlang_ccc[LANGBAD], analyze_bad_reads_ccc[i], analyze_timeouts_ccc[i], curlang_ccc[LANGSLOW], analyze_slow_reads_ccc[i], curlang_ccc[LANGLOW], analyze_low_time_ccc[i]/1000, curlang_ccc[LANGHIGH], analyze_high_time_ccc[i]/1000, curlang_ccc[LANGAVERAGE], average_read_time[i]/1000);
-    strcat (analyze_text_ccc, tempmessage_ccc);
+    util_append_bounded (analyze_text_ccc, sizeof(analyze_text_ccc), tempmessage_ccc);
   }
   fprintf (stdout, "%s", analyze_text_ccc);
 

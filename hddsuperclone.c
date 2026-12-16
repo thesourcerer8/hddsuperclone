@@ -256,19 +256,17 @@ int main (int argc, char **argv)
   called_name_ccc[sizeof(called_name_ccc)-1] = '\0';
   if (called_name_ccc[0] == '/')
   {
-    strcpy (full_exec_path_ccc, called_name_ccc);
+    snprintf (full_exec_path_ccc, sizeof(full_exec_path_ccc), "%s", called_name_ccc);
     found_exec_ccc = true;
   }
   else if (called_name_ccc[0] != '.')
   {
-    strcpy (full_exec_path_ccc, install_directory_ccc);
-    strcat (full_exec_path_ccc, called_name_ccc);
+    snprintf (full_exec_path_ccc, sizeof(full_exec_path_ccc), "%s%s", install_directory_ccc, called_name_ccc);
     found_exec_ccc = true;
   }
   else if (!path_fail_ccc && called_name_ccc[1] == '/')
   {
-    strcpy (full_exec_path_ccc, start_working_directory_ccc);
-    strcat (full_exec_path_ccc, called_name_ccc+1);
+    snprintf (full_exec_path_ccc, sizeof(full_exec_path_ccc), "%s%s", start_working_directory_ccc, called_name_ccc+1);
     found_exec_ccc = true;
   }
   else
@@ -281,8 +279,8 @@ int main (int argc, char **argv)
   int argcount;
   for (argcount = 0; argcount < argc; argcount++)
   {
-    strcat (full_command_line_ccc, argv[argcount]);
-    strcat (full_command_line_ccc, " ");
+    util_append_bounded (full_command_line_ccc, sizeof(full_command_line_ccc), argv[argcount]);
+    util_append_bounded (full_command_line_ccc, sizeof(full_command_line_ccc), " ");
   }
   //fprintf (stdout, "%s\n", full_command_line_ccc);
 
@@ -1891,6 +1889,30 @@ int set_main_usb_buffer_ccc(void)
 
 
 
+// Append a line (with optional leading newline) to a fixed-size section buffer, truncating safely.
+static void append_log_section_line_ccc(char *dst, size_t dst_size, const char *line, bool prepend_newline)
+{
+  if (dst_size == 0)
+  {
+    return;
+  }
+  char raw_data[MAX_LINE_LENGTH];
+  size_t len = strcspn(line, "\n");
+  if (len >= sizeof(raw_data))
+  {
+    len = sizeof(raw_data) - 1;
+  }
+  memcpy(raw_data, line, len);
+  raw_data[len] = '\0';
+
+  size_t used = strlen(dst);
+  if (used + 1 >= dst_size)
+  {
+    return;
+  }
+  snprintf(dst + used, dst_size - used, "%s%s", prepend_newline ? "\n" : "", raw_data);
+}
+
 // function to read the log file into memory
 int read_log_file_ccc(char *log_file)
 {
@@ -2656,19 +2678,10 @@ int read_log_file_ccc(char *log_file)
           {
             analyze_line = 1;
           }
-          else if (analyze_line == 1)
-          {
-            analyze_line = 2;
-            char raw_data[MAX_LINE_LENGTH] = "";
-            sscanf(line, "%[^\n]", raw_data);
-            strcat (analyze_text_ccc, raw_data);
-          }
           else
           {
-            strcat (analyze_text_ccc, "\n");
-            char raw_data[MAX_LINE_LENGTH] = "";
-            sscanf(line, "%[^\n]", raw_data);
-            strcat (analyze_text_ccc, raw_data);
+            append_log_section_line_ccc(analyze_text_ccc, sizeof(analyze_text_ccc), line, analyze_line != 1);
+            analyze_line = 2;
           }
         }
         else if (smart_data)
@@ -2677,19 +2690,10 @@ int read_log_file_ccc(char *log_file)
           {
             smart_line = 1;
           }
-          else if (smart_line == 1)
-          {
-            smart_line = 2;
-            char raw_data[MAX_LINE_LENGTH] = "";
-            sscanf(line, "%[^\n]", raw_data);
-            strcat (smart_data_text_ccc, raw_data);
-          }
           else
           {
-            strcat (smart_data_text_ccc, "\n");
-            char raw_data[MAX_LINE_LENGTH] = "";
-            sscanf(line, "%[^\n]", raw_data);
-            strcat (smart_data_text_ccc, raw_data);
+            append_log_section_line_ccc(smart_data_text_ccc, sizeof(smart_data_text_ccc), line, smart_line != 1);
+            smart_line = 2;
           }
         }
       }
@@ -14192,7 +14196,7 @@ int process_source_ccc(void)
     if ( (scsi_passthrough_ccc || usb_mode_ccc) && !ata_identify_success_ccc)
     {
       size = IDENTIFY_BUFFER_SIZE / 4;
-      strcat (identify_device_raw_text_ccc, "# scsi inquiry\n");
+      util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), "# scsi inquiry\n");
     }
     unsigned char idbuffer[IDENTIFY_BUFFER_SIZE];
     if (ata_identify_success_ccc)
@@ -14208,50 +14212,50 @@ int process_source_ccc(void)
     for (i = 0; i < size; i+=16)
     {
       snprintf(tempstring, sizeof(tempstring), "# %x: ", i);
-      strcat (identify_device_raw_text_ccc, tempstring);
+      util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), tempstring);
       unsigned char *c;
       int n;
       for (n=0; n < 16 && i+n < size; n++)
       {
         c = (unsigned char *)idbuffer+i+n;
         snprintf(tempstring, sizeof(tempstring), "%02x ", *c);
-        strcat (identify_device_raw_text_ccc, tempstring);
+        util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), tempstring);
       }
       snprintf(tempstring, sizeof(tempstring), "   ");
       for (n=0; n < 16 && i+n < size; n++)
       {
         c = (unsigned char *)idbuffer+i+n;
         snprintf(tempstring, sizeof(tempstring), "%c", isprint(*c) ? *c : '.');
-        strcat (identify_device_raw_text_ccc, tempstring);
+        util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), tempstring);
       }
-      strcat (identify_device_raw_text_ccc, "\n");
+      util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), "\n");
     }
     if ( (scsi_passthrough_ccc || usb_mode_ccc) && !ata_identify_success_ccc)
     {
-      strcat (identify_device_raw_text_ccc, "# scsi read capacity\n");
+      util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), "# scsi read capacity\n");
       size = 32;
       memcpy (&idbuffer, &read_capacity_buffer_ccc, size);
       int i;
       for (i = 0; i < size; i+=16)
       {
         snprintf(tempstring, sizeof(tempstring), "# %x: ", i);
-        strcat (identify_device_raw_text_ccc, tempstring);
+        util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), tempstring);
         unsigned char *c;
         int n;
         for (n=0; n < 16 && i+n < size; n++)
         {
           c = (unsigned char *)idbuffer+i+n;
           snprintf(tempstring, sizeof(tempstring), "%02x ", *c);
-          strcat (identify_device_raw_text_ccc, tempstring);
+          util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), tempstring);
         }
         snprintf(tempstring, sizeof(tempstring), "   ");
         for (n=0; n < 16 && i+n < size; n++)
         {
           c = (unsigned char *)idbuffer+i+n;
           snprintf(tempstring, sizeof(tempstring), "%c", isprint(*c) ? *c : '.');
-          strcat (identify_device_raw_text_ccc, tempstring);
+          util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), tempstring);
         }
-        strcat (identify_device_raw_text_ccc, "\n");
+        util_append_bounded (identify_device_raw_text_ccc, sizeof(identify_device_raw_text_ccc), "\n");
       }
     }
     else
@@ -14671,10 +14675,9 @@ int extract_smart_data_ccc(void)
   char temp[20000];
   uint16_t version;
   memcpy (&version, smart_data, 2);
-  snprintf (temp, sizeof(temp), "# %s %d\n", curlang_ccc[LANGSMARTVERSION], version);
-  strcpy (smart_data_text_ccc, temp);
+  snprintf (smart_data_text_ccc, sizeof(smart_data_text_ccc), "# %s %d\n", curlang_ccc[LANGSMARTVERSION], version);
   snprintf (temp, sizeof(temp), "# %s    \t%s  \t%s  \t%s  \t%s  \t%s      \t%s", curlang_ccc[LANGID], curlang_ccc[LANGFLAGS], curlang_ccc[LANGCURRENT], curlang_ccc[LANGWORST], curlang_ccc[LANGTHRESHOLD], curlang_ccc[LANGRAWDATA], curlang_ccc[LANGATTRIBUTENAME]);
-  strcat (smart_data_text_ccc, temp);
+  util_append_bounded (smart_data_text_ccc, sizeof(smart_data_text_ccc), temp);
   uint8_t threshold = 0;
   int offset = 2;
   int count = 0;
@@ -14714,16 +14717,16 @@ int extract_smart_data_ccc(void)
     if (id > 0)
     {
       snprintf(temp, sizeof(temp), "\n# %03d  \t0x%04x   \t%03d  \t%03d  \t%03d  \t0x%014llx    \t%s", id, flags, current, worst, threshold, (unsigned long long)raw, name);
-      strcat (smart_data_text_ccc, temp);
+      util_append_bounded (smart_data_text_ccc, sizeof(smart_data_text_ccc), temp);
       if (id == 5 && raw > 0)
       {
         snprintf(temp, sizeof(temp), "\n# *** WARNING *** Reallocated Sectors Count = %lld", (unsigned long long)raw);
-        strcat (smart_data_text_ccc, temp);
+        util_append_bounded (smart_data_text_ccc, sizeof(smart_data_text_ccc), temp);
       }
       else if (id == 197 && raw > 0)
       {
         snprintf(temp, sizeof(temp), "\n# *** WARNING *** Current Pending Sectors = %lld", (unsigned long long)raw);
-        strcat (smart_data_text_ccc, temp);
+        util_append_bounded (smart_data_text_ccc, sizeof(smart_data_text_ccc), temp);
       }
     }
 
@@ -15965,12 +15968,17 @@ void disable_ports_ccc (void)
             }
             strncpy (current_ports, line+n, i-n);
             confirm = open_ports_dialog_ccc (current_ports);
-            strncat (newline, new_ports_ccc, strlen(new_ports_ccc));
+            util_append_bounded (newline, sizeof(newline), new_ports_ccc);
             n = i-1;
           }
           else
           {
-            strncat (newline, line + n, 1);
+            size_t nl_len = strlen(newline);
+            if (nl_len + 1 < sizeof(newline))
+            {
+              newline[nl_len] = line[n];
+              newline[nl_len + 1] = '\0';
+            }
           }
           n++;
         }
@@ -15978,20 +15986,17 @@ void disable_ports_ccc (void)
         {
           strcpy (newline, "");
           confirm = open_ports_dialog_ccc (current_ports);
-          strncat (newline, line, end_of_data);
-          strcat (newline, " ");
-          strcat (newline, new_ports_ccc);
-          strcat (newline, line + end_of_data);
+          snprintf (newline, sizeof(newline), "%.*s %s%s", end_of_data, line, new_ports_ccc, line + end_of_data);
         }
         //fprintf (stdout, "Current ports = %s\n", current_ports);    //debug
         //fprintf (stdout, "New ports = %s\n", new_ports_ccc);    //debug
         fprintf (stdout, "New line = %s", newline);    //debug
         if (confirm)
         {
-          strcpy (line, newline);
+          snprintf (line, sizeof(line), "%s", newline);
         }
         //fprintf (stdout, "line = %s\n", line);    //debug
-        strcpy (modified_line, line);
+        snprintf (modified_line, sizeof(modified_line), "%s", line);
         // end of line processing
         break;
       }

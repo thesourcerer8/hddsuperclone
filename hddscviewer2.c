@@ -3703,7 +3703,7 @@ static void file_import_sel( char *import_file )
         {
           //fprintf (stdout, "num=%d, line=%s", new_count, line);
           // remove the last new line from the end
-          if (found_count >= 0)
+          if (found_count >= 0 && found_count < LANGCOUNT)
           {
             int l = strlen(newlang[found_count]);
             if (l > 0 && newlang[found_count][l-1] == '\n')
@@ -3711,13 +3711,20 @@ static void file_import_sel( char *import_file )
               newlang[found_count][l-1] = '\0';
             }
           }
-          found_count = new_count;
-          strcpy (newlang[found_count], "");
-          count++;
+          if (new_count >= 0 && new_count < LANGCOUNT)
+          {
+            found_count = new_count;
+            strcpy (newlang[found_count], "");
+            count++;
+          }
+          else
+          {
+            found_count = -1;
+          }
         }
         else if (found_count >= 0 && found_count < LANGCOUNT)
         {
-          strcat (newlang[found_count], line);
+          util_append_bounded (newlang[found_count], sizeof(newlang[found_count]), line);
           //fprintf (stdout, "%s", newlang[found_count]);
         }
       }
